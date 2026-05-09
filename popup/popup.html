@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ada Audit</title>
+    <link rel="stylesheet" href="./popup.css" />
+  </head>
+  <body>
+    <main class="app" aria-live="polite">
+      <div class="app-top">
+      <header class="header">
+        <div>
+          <h1>Ada Audit</h1>
+          <p class="subtitle">Проверка доступности страницы</p>
+        </div>
+        <button id="runAuditButton" class="btn btn-primary" type="button">
+          Проверить
+        </button>
+      </header>
+
+      <section class="score-panel" aria-label="Результаты проверки">
+        <div class="score-circle" id="scoreCircle" role="status" aria-label="Общий score">
+          <span id="scoreValue">--</span>
+        </div>
+        <div class="score-meta">
+          <p id="auditedPageTitle" class="page-title">Страница не выбрана</p>
+          <p id="auditedPageUrl" class="page-url">—</p>
+          <p id="generatedAtText" class="generated-at">Отчет не сформирован</p>
+        </div>
+      </section>
+
+      <section class="severity-grid" id="severityGrid" aria-label="Ошибки по уровню важности">
+        <article class="severity-card critical">
+          <h2>Critical</h2>
+          <p id="criticalCount">0</p>
+        </article>
+        <article class="severity-card serious">
+          <h2>Serious</h2>
+          <p id="seriousCount">0</p>
+        </article>
+        <article class="severity-card moderate">
+          <h2>Moderate</h2>
+          <p id="moderateCount">0</p>
+        </article>
+        <article class="severity-card minor">
+          <h2>Minor</h2>
+          <p id="minorCount">0</p>
+        </article>
+      </section>
+
+      <section class="category-grid" aria-label="Распределение по принципам WCAG">
+        <article class="category-card perceivable">
+          <h2>Восприятие</h2>
+          <p id="perceivableCount">0</p>
+        </article>
+        <article class="category-card operable">
+          <h2>Управляемость</h2>
+          <p id="operableCount">0</p>
+        </article>
+        <article class="category-card understandable">
+          <h2>Понятность</h2>
+          <p id="understandableCount">0</p>
+        </article>
+        <article class="category-card robust">
+          <h2>Надёжность</h2>
+          <p id="robustCount">0</p>
+        </article>
+      </section>
+
+      <section class="toolbar" aria-label="Инструменты">
+        <div class="filters-row">
+          <label class="field field-half">
+            <span>Важность</span>
+            <select id="severityFilter">
+              <option value="all">Все</option>
+              <option value="critical">Critical</option>
+              <option value="serious">Serious</option>
+              <option value="moderate">Moderate</option>
+              <option value="minor">Minor</option>
+            </select>
+          </label>
+          <label class="field field-half">
+            <span>Категория WCAG</span>
+            <select id="categoryFilter">
+              <option value="all">Все</option>
+              <option value="perceivable">Восприятие</option>
+              <option value="operable">Управляемость</option>
+              <option value="understandable">Понятность</option>
+              <option value="robust">Надёжность</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span>Поиск</span>
+          <input
+            id="issueSearchInput"
+            class="text-input"
+            type="search"
+            placeholder="rule, текст, селектор…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </label>
+        <div class="actions">
+          <button id="toggleHighlightButton" class="btn" type="button">
+            Подсветка: Off
+          </button>
+          <button id="copyReportButton" class="btn" type="button">
+            Копировать
+          </button>
+          <button id="exportJsonButton" class="btn" type="button">
+            JSON
+          </button>
+          <button id="exportCsvButton" class="btn" type="button">
+            CSV
+          </button>
+        </div>
+        <div class="dock-actions">
+          <button id="openDockLeftButton" class="btn btn-compact" type="button">
+            Панель слева
+          </button>
+          <button id="openDockRightButton" class="btn btn-compact" type="button">
+            Панель справа
+          </button>
+          <button id="closeDockButton" class="btn btn-compact" type="button">
+            Закрыть панель
+          </button>
+        </div>
+      </section>
+      </div>
+
+      <section
+        class="issues-panel"
+        role="region"
+        aria-label="Список найденных проблем"
+      >
+        <div class="issues-panel-header">
+          <p id="issuesListSummary" class="issues-summary" aria-live="polite">
+            —
+          </p>
+          <button
+            id="scrollIssuesTopButton"
+            class="btn btn-compact issues-scroll-top"
+            type="button"
+            aria-label="Прокрутить список замечаний к началу"
+          >
+            Наверх
+          </button>
+        </div>
+        <div class="issues-wrapper" id="issuesScrollRegion">
+          <ul id="issuesList" class="issues-list"></ul>
+        </div>
+      </section>
+
+      <p id="statusMessage" class="status-message" role="status"></p>
+    </main>
+
+    <script src="./popup.js"></script>
+  </body>
+</html>
