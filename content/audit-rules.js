@@ -628,3 +628,331 @@ ADA.ruleRunners.push((ctx) => {
     }
   });
 });
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+  const body = doc.body;
+
+  if (body && body.getAttribute("aria-hidden") === "true") {
+    add({
+      rule: "aria-hidden-body",
+      severity: "critical",
+      message: "Тег body помечен aria-hidden=\"true\" — вся страница скрыта от скринридеров.",
+      recommendation: "Удалите aria-hidden с body; скрывайте только отдельные неактивные области.",
+      wcag: "4.1.2",
+      element: body
+    });
+  }
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+
+  [...doc.querySelectorAll("input[type=\"image\"]")].forEach((input) => {
+    const alt = input.getAttribute("alt")?.trim();
+    const ariaLabel = input.getAttribute("aria-label")?.trim();
+    const ariaLabelledby = input.getAttribute("aria-labelledby")?.trim();
+    const title = input.getAttribute("title")?.trim();
+
+    if (!alt && !ariaLabel && !ariaLabelledby && !title) {
+      add({
+        rule: "input-image-alt",
+        severity: "critical",
+        message: "Кнопка-изображение <input type=\"image\"> без доступного имени.",
+        recommendation: "Добавьте alt с описанием действия или aria-label.",
+        wcag: "1.1.1",
+        element: input
+      });
+    }
+  });
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+
+  [...doc.querySelectorAll("area[href]")].forEach((area) => {
+    const alt = area.getAttribute("alt")?.trim();
+    const ariaLabel = area.getAttribute("aria-label")?.trim();
+    const ariaLabelledby = area.getAttribute("aria-labelledby")?.trim();
+    const title = area.getAttribute("title")?.trim();
+
+    if (!alt && !ariaLabel && !ariaLabelledby && !title) {
+      add({
+        rule: "area-alt",
+        severity: "critical",
+        message: "Активная область <area> карты-изображения без доступного имени.",
+        recommendation: "Добавьте alt или aria-label, описывающий назначение ссылки.",
+        wcag: "2.4.4",
+        element: area
+      });
+    }
+  });
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+
+  [...doc.querySelectorAll("meta[http-equiv]")].forEach((meta) => {
+    const httpEquiv = (meta.getAttribute("http-equiv") || "").toLowerCase();
+    if (httpEquiv !== "refresh") {
+      return;
+    }
+
+    const content = meta.getAttribute("content") || "";
+    const seconds = Number.parseFloat(content.split(";")[0].trim());
+
+    if (!Number.isNaN(seconds) && seconds > 0) {
+      add({
+        rule: "meta-refresh",
+        severity: "critical",
+        message: `Страница автоматически обновляется/перенаправляется через ${seconds} с (meta refresh).`,
+        recommendation: "Уберите автообновление по таймеру или дайте пользователю управление временем.",
+        wcag: "2.2.1",
+        element: meta
+      });
+    }
+  });
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+  const referencingAttributes = ["aria-labelledby", "aria-describedby"];
+
+  [...doc.querySelectorAll("[aria-labelledby], [aria-describedby]")].forEach((element) => {
+    referencingAttributes.forEach((attribute) => {
+      const raw = element.getAttribute(attribute)?.trim();
+      if (!raw) {
+        return;
+      }
+
+      const missingIds = raw
+        .split(/\s+/)
+        .filter((id) => id && !doc.getElementById(id));
+
+      if (missingIds.length > 0) {
+        add({
+          rule: "broken-aria-reference",
+          severity: "critical",
+          message: `Атрибут ${attribute} ссылается на несуществующий id: ${missingIds.join(", ")}.`,
+          recommendation: "Укажите в ссылке id реально существующих элементов на странице.",
+          wcag: "1.3.1",
+          element
+        });
+      }
+    });
+  });
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+
+  [...doc.querySelectorAll("h1, h2, h3, h4, h5, h6, [role=\"heading\"]")].forEach((heading) => {
+    if (heading.getAttribute("aria-hidden") === "true") {
+      return;
+    }
+
+    const text = heading.textContent?.trim();
+    const ariaLabel = heading.getAttribute("aria-label")?.trim();
+    const ariaLabelledby = heading.getAttribute("aria-labelledby")?.trim();
+    const hasImageAlt = [...heading.querySelectorAll("img[alt]")].some(
+      (image) => image.getAttribute("alt")?.trim()
+    );
+
+    if (!text && !ariaLabel && !ariaLabelledby && !hasImageAlt) {
+      add({
+        rule: "empty-heading",
+        severity: "minor",
+        message: "Пустой заголовок без текстового содержимого.",
+        recommendation: "Добавьте текст заголовка или удалите пустой заголовочный элемент.",
+        wcag: "1.3.1",
+        element: heading
+      });
+    }
+  });
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+  const lang = doc.documentElement.getAttribute("lang")?.trim();
+
+  if (!lang) {
+    return;
+  }
+
+  const isValidLanguageTag = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(lang);
+
+  if (!isValidLanguageTag) {
+    add({
+      rule: "html-lang-valid",
+      severity: "serious",
+      message: `Некорректное значение атрибута lang: \"${lang}\".`,
+      recommendation: "Используйте валидный языковой код BCP 47, например \"ru\" или \"en-US\".",
+      wcag: "3.1.1",
+      element: doc.documentElement
+    });
+  }
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+  const validParents = ["UL", "OL", "MENU"];
+
+  [...doc.querySelectorAll("li")].forEach((item) => {
+    const parent = item.parentElement;
+    if (!parent) {
+      return;
+    }
+
+    const parentRole = parent.getAttribute("role");
+    if (validParents.includes(parent.tagName) || parentRole === "list") {
+      return;
+    }
+
+    add({
+      rule: "listitem",
+      severity: "serious",
+      message: "Элемент li находится вне списка ul/ol/menu.",
+      recommendation: "Размещайте li внутри ul, ol или menu (либо контейнера с role=\"list\").",
+      wcag: "1.3.1",
+      element: item
+    });
+  });
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+
+  [...doc.querySelectorAll("[role=\"img\"]")].forEach((element) => {
+    if (element.getAttribute("aria-hidden") === "true") {
+      return;
+    }
+
+    const ariaLabel = element.getAttribute("aria-label")?.trim();
+    const ariaLabelledby = element.getAttribute("aria-labelledby")?.trim();
+    const title = element.getAttribute("title")?.trim();
+
+    if (!ariaLabel && !ariaLabelledby && !title) {
+      add({
+        rule: "role-img-alt",
+        severity: "serious",
+        message: "Элемент с role=\"img\" без доступного имени.",
+        recommendation: "Добавьте aria-label, aria-labelledby или title с описанием графики.",
+        wcag: "1.1.1",
+        element
+      });
+    }
+  });
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+  const interactiveSelector =
+    "a[href], button, input:not([type=\"hidden\"]), select, textarea";
+
+  [...doc.querySelectorAll(interactiveSelector)].forEach((element) => {
+    const nestedInteractive = element.querySelector(interactiveSelector);
+    if (nestedInteractive) {
+      add({
+        rule: "nested-interactive",
+        severity: "serious",
+        message: "Интерактивный элемент вложен в другой интерактивный элемент.",
+        recommendation: "Не вкладывайте ссылки/кнопки/поля друг в друга — выносите их на один уровень.",
+        wcag: "4.1.2",
+        element
+      });
+    }
+  });
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+  const validRoles = new Set([
+    "alert", "alertdialog", "application", "article", "banner", "blockquote",
+    "button", "caption", "cell", "checkbox", "code", "columnheader", "combobox",
+    "complementary", "contentinfo", "definition", "deletion", "dialog",
+    "directory", "document", "emphasis", "feed", "figure", "form", "generic",
+    "grid", "gridcell", "group", "heading", "img", "insertion", "link", "list",
+    "listbox", "listitem", "log", "main", "marquee", "math", "menu", "menubar",
+    "menuitem", "menuitemcheckbox", "menuitemradio", "meter", "navigation",
+    "none", "note", "option", "paragraph", "presentation", "progressbar",
+    "radio", "radiogroup", "region", "row", "rowgroup", "rowheader",
+    "scrollbar", "search", "searchbox", "separator", "slider", "spinbutton",
+    "status", "strong", "subscript", "superscript", "switch", "tab", "table",
+    "tablist", "tabpanel", "term", "textbox", "time", "timer", "toolbar",
+    "tooltip", "tree", "treegrid", "treeitem"
+  ]);
+
+  [...doc.querySelectorAll("[role]")].forEach((element) => {
+    const tokens = (element.getAttribute("role") || "")
+      .split(/\s+/)
+      .filter(Boolean);
+
+    if (tokens.length === 0) {
+      return;
+    }
+
+    const invalidRoles = tokens.filter((role) => !validRoles.has(role.toLowerCase()));
+
+    if (invalidRoles.length > 0) {
+      add({
+        rule: "aria-valid-role",
+        severity: "serious",
+        message: `Недопустимая ARIA-роль: ${invalidRoles.join(", ")}.`,
+        recommendation: "Используйте только существующие неабстрактные роли WAI-ARIA.",
+        wcag: "4.1.2",
+        element
+      });
+    }
+  });
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { doc, add } = ctx;
+  const isValidLanguageTag = (value) => /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(value);
+
+  [...doc.querySelectorAll("[lang]")].forEach((element) => {
+    if (element === doc.documentElement) {
+      return;
+    }
+
+    const lang = element.getAttribute("lang")?.trim();
+    if (!lang) {
+      return;
+    }
+
+    if (!isValidLanguageTag(lang)) {
+      add({
+        rule: "valid-lang",
+        severity: "serious",
+        message: `Некорректное значение lang на элементе: \"${lang}\".`,
+        recommendation: "Используйте валидный языковой код BCP 47, например \"en\" или \"de-DE\".",
+        wcag: "3.1.2",
+        element
+      });
+    }
+  });
+});
+
+ADA.ruleRunners.push((ctx) => {
+  const { add } = ctx;
+  const html = ctx.doc.documentElement;
+  const lang = html.getAttribute("lang")?.trim();
+  const xmlLang = html.getAttribute("xml:lang")?.trim();
+
+  if (!lang || !xmlLang) {
+    return;
+  }
+
+  const primary = (value) => value.split("-")[0].toLowerCase();
+
+  if (primary(lang) !== primary(xmlLang)) {
+    add({
+      rule: "html-xml-lang-mismatch",
+      severity: "moderate",
+      message: `Атрибуты lang (\"${lang}\") и xml:lang (\"${xmlLang}\") указывают разный язык.`,
+      recommendation: "Приведите базовый язык в lang и xml:lang к одному значению.",
+      wcag: "3.1.1",
+      element: html
+    });
+  }
+});
